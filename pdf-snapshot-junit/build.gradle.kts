@@ -86,7 +86,11 @@ publishing {
 
             pom {
                 name.set("PDF Snapshot Testing - JUnit 5")
-                description.set("Visual snapshot testing library for PDFs on the JVM (JUnit 5 adapter)")
+                description.set(
+                    "Visual snapshot and regression testing library for PDFs on the JVM " +
+                        "(Java & Kotlin, JUnit 5) with bounding-box diffs, region assertions, " +
+                        "IDE links, and HTML reports.",
+                )
                 url.set("https://github.com/adilsoncruz/pdf-snapshot-testing")
 
                 licenses {

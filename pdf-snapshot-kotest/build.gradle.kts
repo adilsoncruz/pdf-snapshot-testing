@@ -83,7 +83,11 @@ publishing {
 
             pom {
                 name.set("PDF Snapshot Testing - Kotest")
-                description.set("Visual snapshot testing library for PDFs on the JVM (Kotest adapter)")
+                description.set(
+                    "Visual snapshot and regression testing library for PDFs on the JVM " +
+                        "(Kotlin, Kotest) with bounding-box diffs, region assertions, " +
+                        "IDE links, and HTML reports.",
+                )
                 url.set("https://github.com/adilsoncruz/pdf-snapshot-testing")
 
                 licenses {

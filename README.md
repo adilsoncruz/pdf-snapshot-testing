@@ -1,102 +1,88 @@
 # PDF Snapshot Testing (JVM)
 
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.adilsoncruz/pdf-snapshot-junit?label=Maven%20Central)](https://central.sonatype.com/artifact/io.github.adilsoncruz/pdf-snapshot-junit)
 ![Kotlin](https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?logo=kotlin&logoColor=white)
 ![JVM](https://img.shields.io/badge/JVM-21-ED8B00?logo=openjdk&logoColor=white)
-![Gradle](https://img.shields.io/badge/Gradle-8.10-02303A?logo=gradle&logoColor=white)
-![JUnit](https://img.shields.io/badge/JUnit-5.10-25A162?logo=junit5&logoColor=white)
+![JUnit 5](https://img.shields.io/badge/JUnit-5.11-25A162?logo=junit5&logoColor=white)
+![Kotest](https://img.shields.io/badge/Kotest-5.9-7F52FF?logo=kotlin&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
-Visual snapshot testing for PDFs on the JVM.
-Test **what users see** instead of comparing unstable PDF internals.
+Visual snapshot testing and visual regression testing for PDFs on the JVM (Kotlin & Java, JUnit 5 & Kotest).
+Test **what users actually see** instead of comparing brittle PDF binaries.
+
+Works with PDFs produced by **any** JVM library or framework — including **OpenPDF**, **iText**, **Apache PDFBox**, **JasperReports**, **Flying Saucer / OpenHTMLtoPDF**, and **Spring Boot** services.
 
 ---
 
-## What this library is for
+## Why PDF Snapshot Testing?
 
-*pdf-snapshot-testing* helps you validate rendered PDF output in automated tests.
+Byte-by-byte PDF comparison breaks even when the rendered document looks identical (embedded timestamps, metadata, font subsets, object ordering, compression streams).
 
-Traditional byte-by-byte PDF comparison is brittle because PDFs can change internally even when the visual output is identical (metadata, object ordering, compression, font embedding, etc.).
+`pdf-snapshot-testing` renders PDF pages to raster images via Apache PDFBox, compares them against baseline snapshots using bounding-box visual diffing, and generates:
 
-This library renders PDFs to images and compares the visual result, which makes tests significantly more stable for real-world document generation scenarios.
-
----
-
-## Main benefits
-
-- **Visual-first validation**: verifies rendered content, not binary structure.
-- **More stable tests**: avoids false negatives caused by non-deterministic PDF internals.
-- **Region-based assertions**: focus checks on specific areas of a page.
-- **Multiple snapshots per document**: assert several regions in one test.
-- **JUnit 5 integration**: easy usage in existing JVM test suites.
-- **Debug/report artifacts**: generates runtime artifacts for diagnosis.
+- **Automatic baselines** on the first test run when no expected PDF exists yet.
+- **Visual bounding-box diffs** highlighting additions, removals, and visual changes with translucent overlays.
+- **Region-based assertions** (`PdfRegion`) to assert stable areas of a page and avoid flaky dynamic fields (e.g., timestamps or generated IDs).
+- **Region-scoped text assertions** (`assertPdf`) when you need to check text in a bounded area without rendering images.
+- **Rich IDE failure feedback** with clickable `file://` URIs for expected, generated, and diff PNGs.
+- **Consolidated HTML report** (`build/pdf-snapshots/index.html`) generated once at the end of the test session.
 
 ---
 
-## Modules
+## Installation (Maven Central)
 
-- `pdf-snapshot-core`: rendering and diff engine.
-- `pdf-snapshot-runtime`: runtime report serialization and HTML report generation.
-- `pdf-snapshot-junit`: JUnit 5 API and extension helpers.
-- `pdf-snapshot-kotest`: Kotest API and lifecycle extension helpers.
+Requires **Java 21+**. Choose the single dependency that matches your test framework (each artifact already packages `pdf-snapshot-core` and `pdf-snapshot-runtime`):
 
----
-
-## Installation
-
-Use the module that matches your test framework:
-
-### JUnit
+### Gradle (Kotlin DSL)
 
 ```kotlin
 dependencies {
-    testImplementation("io.github.adilsoncruz:pdf-snapshot-junit:<version>")
+    // For JUnit 5 (Kotlin or Java)
+    testImplementation("io.github.adilsoncruz:pdf-snapshot-junit:0.2.0")
+
+    // Or for Kotest
+    // testImplementation("io.github.adilsoncruz:pdf-snapshot-kotest:0.2.0")
 }
 ```
 
-`pdf-snapshot-junit` packages core/runtime APIs for JUnit consumers.
+### Gradle (Groovy DSL)
 
-### Kotest
-
-```kotlin
+```groovy
 dependencies {
-    testImplementation("io.github.adilsoncruz:pdf-snapshot-kotest:<version>")
+    testImplementation 'io.github.adilsoncruz:pdf-snapshot-junit:0.2.0'
 }
 ```
 
-`pdf-snapshot-kotest` packages core/runtime APIs for Kotest consumers under `com.github.adilsoncruz.pdfsnapshottesting.kotest` to avoid class conflicts with the JUnit module.
+### Maven (`pom.xml`)
 
-> For local development in this repository, the current project version is `0.1.0`.
-
-If you publish/consume through GitHub Packages, declare the repository in your build:
-
-```kotlin
-repositories {
-    maven {
-        url = uri("https://maven.pkg.github.com/adilsoncruz/pdf-snapshot-testing")
-        credentials {
-            username = System.getenv("GITHUB_ACTOR")
-            password = System.getenv("GITHUB_TOKEN")
-        }
-    }
-}
+```xml
+<dependency>
+    <groupId>io.github.adilsoncruz</groupId>
+    <artifactId>pdf-snapshot-junit</artifactId>
+    <version>0.2.0</version>
+    <scope>test</scope>
+</dependency>
 ```
+
+> **Note:** `pdf-snapshot-kotest` uses the package `com.github.adilsoncruz.pdfsnapshottesting.kotest` so it does not clash with `pdf-snapshot-junit`.
+>
+> **GitHub Packages (optional mirror):** Artifacts are also mirrored at `https://maven.pkg.github.com/adilsoncruz/pdf-snapshot-testing`.
 
 ---
 
-## Quick start with `assertPdfByFile`
+## Quick Start
 
-`assertPdfByFile` is the simplest API. It compares a generated PDF (`ByteArray`) against a baseline snapshot file name.
+### Kotlin + JUnit 5 (`assertPdfByFile`)
 
-Use the import that matches the test framework module you installed:
-
-- JUnit: `com.github.adilsoncruz.pdfsnapshottesting.assertPdfByFile`
-- Kotest: `com.github.adilsoncruz.pdfsnapshottesting.kotest.assertPdfByFile`
+Use `assertPdfByFile` for full-document visual comparison with minimal boilerplate:
 
 ```kotlin
+import com.github.adilsoncruz.pdfsnapshottesting.EnablePdfSnapshots
 import com.github.adilsoncruz.pdfsnapshottesting.assertPdfByFile
 import com.github.adilsoncruz.pdfsnapshottesting.models.SnapshotConfig
 import org.junit.jupiter.api.Test
 
+@EnablePdfSnapshots
 class InvoicePdfTest {
 
     @Test
@@ -108,30 +94,90 @@ class InvoicePdfTest {
             pdfBytes = generatedPdf,
             config = SnapshotConfig(
                 snapshotsDir = "src/test/resources/pdf-snapshots",
-                snapshotsResultDir = "build/pdf-snapshots"
-            )
+                snapshotsResultDir = "build/pdf-snapshots",
+            ),
         )
     }
 }
 ```
 
-### When to use
+On the first run, if `src/test/resources/pdf-snapshots/invoice.pdf` does not exist, the engine saves `generatedPdf` as the baseline and passes. Subsequent runs compare against that baseline.
 
-Use `assertPdfByFile` when you want a **single full-page comparison** with minimal ceremony.
+### Java + JUnit 5
+
+Because top-level Kotlin functions compile to `*Kt` utility classes and `SnapshotConfig` uses a 6-argument constructor, call them in Java as follows:
+
+```java
+import com.github.adilsoncruz.pdfsnapshottesting.EnablePdfSnapshots;
+import com.github.adilsoncruz.pdfsnapshottesting.PdfSnapshotJUnitAdapterKt;
+import com.github.adilsoncruz.pdfsnapshottesting.models.SnapshotConfig;
+import org.junit.jupiter.api.Test;
+
+@EnablePdfSnapshots
+class InvoicePdfJavaTest {
+
+    @Test
+    void shouldMatchInvoicePdf() {
+        byte[] generatedPdf = generateInvoicePdf();
+        SnapshotConfig config = new SnapshotConfig(
+                300f,                                // dpi
+                10,                                  // minorPixelThreshold
+                0.001f,                              // tolerancePercent
+                1,                                   // diffBlurRadius
+                "src/test/resources/pdf-snapshots",  // snapshotsDir
+                "build/pdf-snapshots"                // snapshotsResultDir
+        );
+
+        PdfSnapshotJUnitAdapterKt.assertPdfByFile("invoice.pdf", generatedPdf, config);
+    }
+}
+```
+
+### Kotlin + Kotest
+
+Import from `com.github.adilsoncruz.pdfsnapshottesting.kotest` and register `SnapshotKotestExtension` in your Kotest `ProjectConfig`:
+
+```kotlin
+import com.github.adilsoncruz.pdfsnapshottesting.kotest.SnapshotKotestExtension
+import com.github.adilsoncruz.pdfsnapshottesting.kotest.assertPdfByFile
+import com.github.adilsoncruz.pdfsnapshottesting.models.SnapshotConfig
+import io.kotest.core.config.AbstractProjectConfig
+import io.kotest.core.spec.style.FunSpec
+
+object ProjectConfig : AbstractProjectConfig() {
+    override fun extensions() = listOf(SnapshotKotestExtension)
+}
+
+class InvoicePdfSpec : FunSpec({
+    test("should match invoice pdf") {
+        val generatedPdf: ByteArray = generateInvoicePdf()
+
+        assertPdfByFile(
+            expected = "invoice.pdf",
+            pdfBytes = generatedPdf,
+            config = SnapshotConfig(),
+        )
+    }
+})
+```
 
 ---
 
-## Using `PdfSnapshotTest` for fluent/advanced scenarios
+## Region-Based Snapshots (`PdfSnapshotTest`)
 
-`PdfSnapshotTest` provides a fluent API for page selection and region-based snapshots.
+Use `PdfSnapshotTest` when you want to verify specific page regions instead of the full page (for example, asserting header and totals while skipping dynamic dates or invoice numbers). Coordinates in `PdfRegion(x, yFromTop, width, height)` are specified in **PDF points (72 DPI)** from the **top-left corner** and scaled automatically to the configured DPI.
+
+### JUnit 5 (`@TestFactory` + `DynamicTest`)
 
 ```kotlin
+import com.github.adilsoncruz.pdfsnapshottesting.EnablePdfSnapshots
 import com.github.adilsoncruz.pdfsnapshottesting.PdfSnapshotTest
 import com.github.adilsoncruz.pdfsnapshottesting.models.PdfRegion
 import com.github.adilsoncruz.pdfsnapshottesting.models.SnapshotConfig
 import org.junit.jupiter.api.DynamicTest
 import org.junit.jupiter.api.TestFactory
 
+@EnablePdfSnapshots
 class InvoiceRegionsPdfTest {
 
     @TestFactory
@@ -141,47 +187,70 @@ class InvoiceRegionsPdfTest {
         return PdfSnapshotTest(
             expectedPdf = "invoice.pdf",
             pdfBytes = generatedPdf,
-            config = SnapshotConfig()
+            config = SnapshotConfig(),
         )
             .page(0)
-            .region("header", PdfRegion(0f, 0f, 550f, 120f))
-            .region("totals", PdfRegion(350f, 650f, 220f, 140f))
+            .region("header", PdfRegion(x = 0f, yFromTop = 0f, width = 550f, height = 120f))
+            .region("totals", PdfRegion(x = 350f, yFromTop = 650f, width = 220f, height = 140f))
             .assertPdfBySnapshot()
     }
 }
 ```
 
-### Optional debug overlay
+### Kotest (`PdfSnapshotTest`)
 
-You can call `drawRegionOverlay()` while building the fluent chain to generate visual aid artifacts for coordinate debugging.
+In `pdf-snapshot-kotest`, `assertPdfBySnapshot()` returns a `SnapshotReport` directly (no `@TestFactory` required):
+
+```kotlin
+import com.github.adilsoncruz.pdfsnapshottesting.kotest.PdfSnapshotTest
+import com.github.adilsoncruz.pdfsnapshottesting.models.PdfRegion
+import com.github.adilsoncruz.pdfsnapshottesting.models.SnapshotConfig
+
+PdfSnapshotTest(
+    expectedPdf = "invoice.pdf",
+    pdfBytes = generatedPdf,
+    config = SnapshotConfig(),
+)
+    .page(0)
+    .region("header", PdfRegion(x = 0f, yFromTop = 0f, width = 550f, height = 120f))
+    .region("totals", PdfRegion(x = 350f, yFromTop = 650f, width = 220f, height = 140f))
+    .assertPdfBySnapshot()
+```
+
+### Debug region overlay
+
+Call `.drawRegionOverlay()` (or `.drawRegionOverlay("debug-overlay.png")`) in the fluent chain to render boxes over the page and inspect region coordinates visually.
 
 ---
 
-## Text assertions with `assertPdf`
+## Region Text Assertions (`assertPdf`)
 
-You can also assert text content directly within a PDF page or isolated region without full visual rendering:
+When you only need to verify extracted text inside a bounded PDF region without rendering visual diffs:
 
 ```kotlin
 import com.github.adilsoncruz.pdfsnapshottesting.assertPdf
-// or import com.github.adilsoncruz.pdfsnapshottesting.kotest.assertPdf for Kotest
+// or com.github.adilsoncruz.pdfsnapshottesting.kotest.assertPdf for Kotest
 
-// Assert text exists anywhere on page 0
 assertPdf(pdfBytes)
     .page(0)
-    .containsText("Invoice #1234")
-
-// Assert text exists inside a specific bounded region
-assertPdf(pdfBytes)
-    .page(0)
-    .region(x = 0, y = 0, width = 400, height = 150)
+    .region(x = 0, yFromTop = 0, width = 400, height = 150)
     .containsText("Total: $1,250.00")
+```
+
+In Java:
+
+```java
+PdfSnapshotJUnitAdapterKt.assertPdf(pdfBytes)
+        .page(0)
+        .region(0, 0, 400, 150)
+        .containsText("Total: $1,250.00");
 ```
 
 ---
 
-## Rich IDE failure feedback
+## Rich IDE Failure Feedback & HTML Report
 
-When a snapshot fails, the test framework throws a descriptive `AssertionError` with clickable `file://` hyperlinks formatted for IDEs (IntelliJ IDEA / Android Studio):
+When a visual diff exceeds `tolerancePercent`, the assertion fails with clickable `file://` links that open directly in IntelliJ IDEA, Android Studio, or VS Code:
 
 ```text
 PDF snapshot mismatch in InvoiceSpec > renders invoice pdf:
@@ -194,90 +263,73 @@ Consolidated HTML report:
   file:///workspace/build/pdf-snapshots/index.html
 ```
 
-- Clicking any image URL opens the PNG image directly inside the IDE editor.
-- The failure images (`expected`, `generated`, and `diff`) are persisted under `<snapshotsResultDir>/failures/`.
-
----
-
-## Enabling lifecycle integration
-
-### JUnit (`@EnablePdfSnapshots`)
-
-`@EnablePdfSnapshots` registers the snapshot extension for a test class.
-When enabled, snapshot runtime artifacts are finalized into a consolidated HTML report at the end of the test session.
-
-```kotlin
-import com.github.adilsoncruz.pdfsnapshottesting.EnablePdfSnapshots
-import org.junit.jupiter.api.Test
-
-@EnablePdfSnapshots
-class InvoiceSnapshotSuite {
-
-    @Test
-    fun `some snapshot-producing test`() {
-        // call assertPdfByFile(...) or PdfSnapshotTest(...)
-    }
-}
-```
-
-### Kotest (`SnapshotKotestExtension`)
-
-Register `SnapshotKotestExtension` in your Kotest project configuration so snapshot runtime artifacts are finalized into the consolidated HTML report after the Kotest project finishes.
-
-```kotlin
-import com.github.adilsoncruz.pdfsnapshottesting.kotest.SnapshotKotestExtension
-import io.kotest.core.config.AbstractProjectConfig
-
-object ProjectConfig : AbstractProjectConfig() {
-    override fun extensions() = listOf(SnapshotKotestExtension)
-}
-```
-
-## Snapshot report output
-
-When JUnit `@EnablePdfSnapshots` or Kotest `SnapshotKotestExtension` is active, snapshot assertions generate runtime artifacts and the HTML report is consolidated at the end of the test session.
-This avoids generating HTML for every assertion and keeps test execution faster.
-
-- Default report location: `build/pdf-snapshots/index.html` (or `<snapshotsResultDir>/index.html` when customized in `SnapshotConfig`)
-- Raw intermediate files are processed and cleaned after report generation
-
-Use this report to inspect:
-
-- per-test snapshot results
-- expected vs generated images
-- diff output for failures
-
-You can open it locally after running tests:
+When `@EnablePdfSnapshots` (JUnit 5) or `SnapshotKotestExtension` (Kotest) is enabled, intermediate artifacts are consolidated once at the end of the test run into `<snapshotsResultDir>/index.html` and raw intermediate files are cleaned automatically:
 
 ```bash
-open build/pdf-snapshots/index.html
-# or on Linux
-xdg-open build/pdf-snapshots/index.html
+open build/pdf-snapshots/index.html      # macOS
+xdg-open build/pdf-snapshots/index.html  # Linux
 ```
 
 ---
 
-## Default configuration (`SnapshotConfig`)
+## Configuration (`SnapshotConfig`)
 
-Important defaults:
-
-- `snapshotsDir = "src/test/resources/pdf-snapshots"`
-- `snapshotsResultDir = "build/pdf-snapshots"`
-- `dpi = 300f`
-- `tolerancePercent = 0.001f`
-
-Tune these values to match your quality/performance needs.
+| Parameter | Default | Description |
+| :--- | :--- | :--- |
+| `dpi` | `300f` | Rendering resolution (72 DPI PDF points are scaled automatically). Lower to `144f`–`150f` for faster CI runs. |
+| `minorPixelThreshold` | `10` | Per-channel RGB delta threshold to ignore sub-pixel anti-aliasing noise. |
+| `tolerancePercent` | `0.001f` | Allowed percentage of differing pixels before failing the assertion. |
+| `diffBlurRadius` | `1` | Blur radius applied when clustering visual diff regions. |
+| `snapshotsDir` | `"src/test/resources/pdf-snapshots"` | Directory where baseline PDF snapshots are stored. |
+| `snapshotsResultDir` | `"build/pdf-snapshots"` | Output directory for failure PNGs and the consolidated HTML report. |
 
 ---
 
-## What this library does **not** do
+## Comparison with JVM PDF Testing Alternatives
 
+| Feature | `pdf-snapshot-testing` | `pdfcompare` | `PDFBox` (manual) | `ApprovalTests` (generic) |
+| :--- | :---: | :---: | :---: | :---: |
+| First-run automatic baseline creation | Yes | No | Manual | Yes |
+| Bounding-box visual diff overlay | Yes | Pixel diff | Manual | External diff tool |
+| Named region-based assertions | Yes (`PdfRegion`) | Exclusion rectangles | Manual | No |
+| Native JUnit 5 `@TestFactory` + extension | Yes | No | No | JUnit adapter |
+| Native Kotest extension & API | Yes | No | No | No |
+| Consolidated HTML report + IDE `file://` links | Yes | No | No | No |
+| Region text extraction assertion (`assertPdf`) | Yes | No | Manual | No |
+| License | MIT | Apache-2.0 | Apache-2.0 | Apache-2.0 |
+
+---
+
+## Frequently Asked Questions (FAQ)
+
+### How do I visually test generated PDFs in Spring Boot, OpenPDF, iText, or JasperReports?
+Generate your PDF into a `ByteArray` (or `byte[]`) in memory and pass it directly to `assertPdfByFile("invoice.pdf", pdfBytes)` or `PdfSnapshotTest`. The library is decoupled from how the PDF was produced.
+
+### How do I avoid flaky tests caused by dynamic timestamps, UUIDs, or invoice numbers?
+Use `PdfSnapshotTest` with `.region(name, PdfRegion(x, yFromTop, width, height))` to snapshot only the deterministic layout regions of a page, and call `.drawRegionOverlay()` during setup to verify coordinates visually.
+
+### How do I update a baseline snapshot after an intentional layout change?
+Delete the baseline PDF in `src/test/resources/pdf-snapshots` (or replace it with the new verified output) and re-run the test. On a missing baseline, the engine automatically writes the newly generated PDF as the baseline.
+
+### Why does visual snapshot testing fail across different OS environments (macOS vs Linux CI)?
+Font rendering and anti-aliasing differ slightly between operating systems. Pin consistent embedded fonts in your PDF generator, run baseline generation in Docker/CI, or tune `dpi`, `minorPixelThreshold`, and `tolerancePercent` in `SnapshotConfig`.
+
+### What does this library NOT do?
 - It does **not** generate PDFs.
 - It does **not** compare PDFs byte-by-byte.
-- It does **not** validate semantic/document structure.
-- It does **not** replace business assertions.
+- It does **not** validate PDF/A compliance or internal PDF object trees.
+- It does **not** replace business logic unit tests.
 
-It is focused on validating final rendered output.
+---
+
+## Multi-Module Architecture
+
+- `pdf-snapshot-core`: pure PDF rendering, region scaling, text extraction, and bounding-box diff engine (framework-agnostic).
+- `pdf-snapshot-runtime`: session context tracking, artifact serialization, and consolidated HTML report rendering.
+- `pdf-snapshot-junit`: JUnit 5 extension (`@EnablePdfSnapshots`), `DynamicTest` builder, and assertion API (packages core + runtime).
+- `pdf-snapshot-kotest`: Kotest lifecycle extension (`SnapshotKotestExtension`) and assertion API (packages core + runtime).
+
+For AI agents and LLM tools, see [llms.txt](llms.txt) and [context7.json](context7.json).
 
 ---
 

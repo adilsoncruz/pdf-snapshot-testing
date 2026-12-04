@@ -1,0 +1,37 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "PDF Snapshot Testing (JVM)",
+  "description": "Visual snapshot testing and visual regression testing library for PDFs on the JVM (Kotlin and Java, JUnit 5 and Kotest) with bounding-box visual diffs, region assertions, IDE links, and HTML reports.",
+  "branch": "main",
+  "excludeFolders": [
+    ".devcontainer",
+    ".git-hooks",
+    ".github",
+    "bash_events",
+    "build",
+    "config",
+    "conversations",
+    "gradle",
+    "project",
+    "pdf-snapshot-core/src",
+    "pdf-snapshot-runtime/src",
+    "pdf-snapshot-junit/src",
+    "pdf-snapshot-kotest/src"
+  ],
+  "excludeFiles": [
+    "AGENTS.md",
+    "CHANGELOG.md",
+    "CODE_OF_CONDUCT.md",
+    "CONTRIBUTING.md",
+    "LICENSE",
+    "SECURITY.md"
+  ],
+  "rules": [
+    "Install from Maven Central using io.github.adilsoncruz:pdf-snapshot-junit:0.2.0 for JUnit 5 (Kotlin or Java) or io.github.adilsoncruz:pdf-snapshot-kotest:0.2.0 for Kotest. Do not add pdf-snapshot-core or pdf-snapshot-runtime separately because each adapter already packages them.",
+    "Use imports from com.github.adilsoncruz.pdfsnapshottesting.* for JUnit 5 and com.github.adilsoncruz.pdfsnapshottesting.kotest.* for Kotest.",
+    "Annotate JUnit 5 test classes with @EnablePdfSnapshots (or register SnapshotKotestExtension in Kotest AbstractProjectConfig) to generate the consolidated HTML report at build/pdf-snapshots/index.html.",
+    "When using assertPdf(pdfBytes) for text assertions, always call .region(x, yFromTop, width, height) before .containsText(...). The vertical coordinate parameter is named yFromTop, not y.",
+    "PdfRegion(x, yFromTop, width, height) takes PDF points at 72 DPI with top-left origin; coordinates are scaled automatically to SnapshotConfig.dpi.",
+    "In Java tests, invoke top-level assertions via PdfSnapshotJUnitAdapterKt.assertPdfByFile(...) or PdfSnapshotJUnitAdapterKt.assertPdf(...) and pass all 6 constructor arguments to new SnapshotConfig(dpi, minorPixelThreshold, tolerancePercent, diffBlurRadius, snapshotsDir, snapshotsResultDir)."
+  ]
+}
